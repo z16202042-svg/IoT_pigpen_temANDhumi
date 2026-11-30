@@ -17,7 +17,6 @@
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
    <script type="module"> 
 
 import { initializeApp }
@@ -5591,71 +5590,69 @@ window.logoutUserByAdmin = async function(uid) {
 };
 
 
+
 window.deleteUserByAdmin = async function(uid) {
-    if (!confirm("Are you sure you want to delete this user? This action cannot be undone.")) {
+
+    if (!confirm("Are you sure you want to delete this user's profile?")) {
         return;
     }
 
     try {
-        // Prevent admin from deleting their own account
-        if (auth.currentUser.uid === uid) {
+        const currentAdmin = auth.currentUser;
+
+        if (!currentAdmin) {
+            alert("Admin is not logged in.");
+            return;
+        }
+
+        if (currentAdmin.uid === uid) {
             alert("You cannot delete your own admin account.");
             return;
         }
 
-        // Delete user's database profile
-        await remove(ref(database, `users/${uid}`));
+        // Verify admin role
+        const adminRole = await checkUserRole(currentAdmin);
 
-        // Delete user's login history, if stored separately
-        const loginHistorySnapshot = await get(ref(database, "loginHistory"));
-
-        if (loginHistorySnapshot.exists()) {
-            const updates = {};
-
-            loginHistorySnapshot.forEach((child) => {
-                if (child.val().uid === uid) {
-                    updates[child.key] = null;
-                }
-            });
-
-            if (Object.keys(updates).length > 0) {
-                await update(ref(database, "loginHistory"), updates);
-            }
+        if (adminRole !== "admin") {
+            alert("Only an admin can delete users.");
+            return;
         }
 
-        alert("User profile deleted from the database.");
+        // Check if user profile exists
+        const userRef = ref(database, `users/${uid}`);
+        const userSnapshot = await get(userRef);
+
+        if (!userSnapshot.exists()) {
+            alert("User profile not found.");
+            return;
+        }
+
+        // Prevent deletion of another admin
+        if (userSnapshot.val().role === "admin") {
+            alert("You cannot delete another admin account.");
+            return;
+        }
+
+        // Delete database profile
+        await remove(userRef);
+
+        // Remove logout command
+        await remove(ref(database, `adminCommands/${uid}`));
+
+        alert("User profile successfully deleted.");
+
+        console.log("USER PROFILE DELETED:", uid);
 
     } catch (error) {
-        console.error("Delete error:", error);
-        alert("Failed to delete user: " + error.message);
+        console.error("DELETE USER ERROR:", error);
+
+        alert(
+            "Failed to delete user.\n\n" +
+            "Error: " + error.message
+        );
     }
 };
-let forceLogoutListener = null;
 
-function listenForAdminLogout(user) {
-
-    if (forceLogoutListener) {
-        forceLogoutListener();
-    }
-
-    const logoutRef = ref(
-        database,
-        `adminCommands/${user.uid}/forceLogout`
-    );
-
-    forceLogoutListener = onValue(logoutRef, async (snapshot) => {
-
-        if (snapshot.val() === true) {
-
-            // Clear the command
-            await set(logoutRef, false);
-
-            alert("Your account has been logged out by the administrator.");
-
-            await signOut(auth);
-        }
-    });
-}
     </script>
 
 
