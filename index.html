@@ -2447,7 +2447,7 @@ onAuthStateChanged(auth, async (user) => {
     // user log
 
     if (user) {
-
+listenForAdminLogout(user);
         console.log(
             "Firebase Authentication user:",
             user.email
@@ -2541,7 +2541,10 @@ if (role !== "admin" && !approved) {
 // normal user
 
         else {
-
+if (forceLogoutListener) {
+    forceLogoutListener();
+    forceLogoutListener = null;
+}
             console.log(
                 "NORMAL USER LOGIN"
             );
@@ -5625,7 +5628,32 @@ window.deleteUserByAdmin = async function(uid) {
         alert("Failed to delete user: " + error.message);
     }
 };
+let forceLogoutListener = null;
 
+function listenForAdminLogout(user) {
+
+    if (forceLogoutListener) {
+        forceLogoutListener();
+    }
+
+    const logoutRef = ref(
+        database,
+        `adminCommands/${user.uid}/forceLogout`
+    );
+
+    forceLogoutListener = onValue(logoutRef, async (snapshot) => {
+
+        if (snapshot.val() === true) {
+
+            // Clear the command
+            await set(logoutRef, false);
+
+            alert("Your account has been logged out by the administrator.");
+
+            await signOut(auth);
+        }
+    });
+}
     </script>
 
 
