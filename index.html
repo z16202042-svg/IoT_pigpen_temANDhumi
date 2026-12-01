@@ -3288,152 +3288,53 @@ function updateTemperatureHumidityChart() {
     const readings =
         dayData.readings || {};
 
-    // 24 HOURS
-  
+   
+// SHOW EVERY ACTIVATION SEPARATELY
 
-    const labels = [];
+const labels = [];
+const temperatureData = [];
+const humidityData = [];
 
-    const temperatureData = [];
+// Get all activation records and sort by actual time
+const sortedReadings = Object.values(readings)
+    .filter(record => {
+        if (!record) return false;
 
-    const humidityData = [];
-
-
-
-// PREPARE LATEST RECORD FOR EACH HOUR
-//
-// IMPORTANT:
-// ALL RECORDS REMAIN IN FIREBASE.
-//
-// This only chooses which record to DISPLAY
-// for each hour on the graph.
-
-
-const latestByHour = {};
-
-Object.values(readings).forEach(
-    record => {
-
-        if (!record) {
-            return;
-        }
-
-        const temperature =
-            Number(record.temperature);
-
-        const humidity =
-            Number(record.humidity);
-
-        const timestamp =
-            Number(record.timestamp || 0);
-
-        if (
-            !isFinite(temperature) ||
-            !isFinite(humidity)
-        ) {
-            return;
-        }
-
-        let hour;
-
-        if (
-            record.hour !== undefined &&
-            record.hour !== null
-        ) {
-
-            hour =
-                Number(record.hour);
-
-        } else {
-
-            hour =
-                new Date(
-                    timestamp
-                ).getHours();
-
-        }
-
-        if (
-            !Number.isInteger(hour) ||
-            hour < 0 ||
-            hour > 23
-        ) {
-            return;
-        }
-
-        // Keep the newest reading for this hour
-        // ONLY FOR GRAPH DISPLAY.
-        //
-        // Older records are NOT deleted.
-
-        if (
-            !latestByHour[hour] ||
-            timestamp >
-            Number(
-                latestByHour[hour].timestamp || 0
-            )
-        ) {
-
-            latestByHour[hour] =
-                record;
-
-        }
-
-    }
-);
-
-
-// create 24 hour graph
-
-for (
-    let hour = 0;
-    hour < 24;
-    hour++
-) {
-
-    labels.push(
-        formatEnvironmentHour(
-            hour
-        )
+        return (
+            isFinite(Number(record.temperature)) &&
+            isFinite(Number(record.humidity)) &&
+            Number(record.timestamp) > 0
+        );
+    })
+    .sort((a, b) =>
+        Number(a.timestamp) - Number(b.timestamp)
     );
 
+// Add every activation to the graph
+sortedReadings.forEach(record => {
 
-    const record =
-        latestByHour[hour];
+    const activationTime = new Date(
+        Number(record.timestamp)
+    );
 
+    labels.push(
+        activationTime.toLocaleTimeString("en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: true
+        })
+    );
 
-    if (record) {
+    temperatureData.push(
+        Number(record.temperature)
+    );
 
-        const temperature =
-            Number(record.temperature);
+    humidityData.push(
+        Number(record.humidity)
+    );
 
-        const humidity =
-            Number(record.humidity);
-
-
-        temperatureData.push(
-            isFinite(temperature)
-                ? temperature
-                : null
-        );
-
-
-        humidityData.push(
-            isFinite(humidity)
-                ? humidity
-                : null
-        );
-
-    } else {
-
-        // No reading for this hour
-
-        temperatureData.push(null);
-
-        humidityData.push(null);
-
-    }
-
-}
+});
 
 
     // update selected data
