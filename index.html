@@ -2416,6 +2416,55 @@ function getAuthErrorMessage(error) {
 }
 
 
+// ADMIN FORCE LOGOUT LISTENER
+
+let forceLogoutListener = null;
+
+function listenForAdminLogout(user) {
+
+    // Remove previous listener if one exists
+    if (forceLogoutListener) {
+        forceLogoutListener();
+        forceLogoutListener = null;
+    }
+
+    const logoutRef = ref(
+        database,
+        `adminCommands/${user.uid}/forceLogout`
+    );
+
+    forceLogoutListener = onValue(
+        logoutRef,
+        async (snapshot) => {
+
+            if (snapshot.val() === true) {
+
+                console.log("ADMIN FORCE LOGOUT RECEIVED");
+
+                try {
+
+                    // Clear the logout command
+                    await set(logoutRef, false);
+
+                    alert(
+                        "Your account has been logged out by the administrator."
+                    );
+
+                    await signOut(auth);
+
+                } catch (error) {
+
+                    console.error(
+                        "Force logout error:",
+                        error
+                    );
+
+                }
+            }
+        }
+    );
+}
+
 // Auth state
 onAuthStateChanged(auth, async (user) => {
 
@@ -2541,14 +2590,12 @@ if (role !== "admin" && !approved) {
 
 // normal user
 
-        else {
-if (forceLogoutListener) {
-    forceLogoutListener();
-    forceLogoutListener = null;
-}
-            console.log(
-                "NORMAL USER LOGIN"
-            );
+
+else {
+
+    console.log(
+        "NORMAL USER LOGIN"
+    );
 
             loginScreen.style.display = "none";
 
@@ -2578,11 +2625,17 @@ if (forceLogoutListener) {
 
 // User logout
 
-    } else {
+} else {
 
-        console.log(
-            "User is logged out."
-        );
+    // Stop the force logout listener
+    if (forceLogoutListener) {
+        forceLogoutListener();
+        forceLogoutListener = null;
+    }
+
+    console.log(
+        "User is logged out."
+    );
  
         loginScreen.style.display = "flex";
   
