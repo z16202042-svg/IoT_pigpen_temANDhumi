@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+async function importPreviousEnvironmentRecords() <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Document</title>
@@ -2810,7 +2810,7 @@ onValue(
 
         }
 
-        await importPreviousEnvironmentRecords();
+        buildDailyEnvironmentDataFromActivationHistory();
 
         showRecord(currentFilter);
 
@@ -2826,174 +2826,7 @@ let dailyEnvironmentData = {};
 let selectedEnvironmentDate = null;
 
 
-async function importPreviousEnvironmentRecords() {
 
-    console.log(
-        "Checking previous activation records..."
-    );
-
-
-    if (
-        !activationRecord ||
-        activationRecord.length === 0
-    ) {
-
-        console.log(
-            "No previous activation records found."
-        );
-
-        return;
-
-    }
-
-
-    const importPromises = [];
-
-
-    activationRecord.forEach(record => {
-
-        if (!record) {
-            return;
-        }
-
-
-// Make sure the old record has
-// the required information
-
-        if (
-            record.timestamp === undefined ||
-            record.temperature === undefined ||
-            record.humidity === undefined
-        ) {
-
-            return;
-
-        }
-
-
-        const timestamp =
-            Number(record.timestamp);
-
-
-        const temperature =
-            Number(record.temperature);
-
-
-        const humidity =
-            Number(record.humidity);
-
-
-        if (
-            !isFinite(timestamp) ||
-            timestamp <= 0 ||
-            !isFinite(temperature) ||
-            !isFinite(humidity)
-        ) {
-
-            return;
-
-        }
-
-
- // Get the original date
-
-        const date =
-            new Date(timestamp);
-
-
-        const dateKey =
-            getEnvironmentDateKey(timestamp);
-
-
-        const hour =
-            date.getHours();
-
-
-        const hourKey =
-            String(hour).padStart(2, "0");
-
-// IMPORTANT
-// Store the old record under its
-// ORIGINAL DATE
-
-
-        const recordRef =
-            ref(
-                database,
-                `dailyEnvironmentRecords/${dateKey}/readings/previous_${record.id}`
-            );
-
-
-        importPromises.push(
-
-            set(
-                recordRef,
-                {
-
-                    temperature:
-                        temperature,
-
-                    humidity:
-                        humidity,
-
-                    timestamp:
-                        timestamp,
-
-                    hour:
-                        hour,
-
-                    source:
-                        "previous_activation_record"
-
-                }
-            )
-
-        );
-
-
-// Save the readable date
-
-        importPromises.push(
-
-            set(
-                ref(
-                    database,
-                    `dailyEnvironmentRecords/${dateKey}/date`
-                ),
-
-                dateKey
-
-            )
-
-        );
-
-    });
-
-
-    try {
-
-        await Promise.all(
-            importPromises
-        );
-
-
-        console.log(
-            "Previous activation records imported:",
-            activationRecord.length
-        );
-
-    }
-
-    catch (error) {
-
-        console.error(
-            "Failed to import previous activation records:",
-            error
-        );
-
-    }
-
-}
 
 // get date key
 
@@ -3010,6 +2843,90 @@ function getEnvironmentDateKey(timestamp) {
         String(date.getDate()).padStart(2, "0");
 
     return `${year}-${month}-${day}`;
+}
+
+
+// BUILD ANALYTICS USING ACTIVATION HISTORY ONLY
+
+function buildDailyEnvironmentDataFromActivationHistory() {
+
+    dailyEnvironmentData = {};
+
+    // No activation records: keep analytics empty
+    if (!activationRecord || activationRecord.length === 0) {
+
+        selectedEnvironmentDate = null;
+
+        console.log("No activation history. Analytics is empty.");
+
+        displayDailyEnvironmentRecords();
+        updateTemperatureHumidityChart();
+
+        return;
+    }
+
+    activationRecord.forEach(record => {
+
+        if (!record) return;
+
+        const temperature = Number(record.temperature);
+        const humidity = Number(record.humidity);
+        const timestamp = Number(record.timestamp);
+
+        // Ignore incomplete or invalid activation records
+        if (
+            !Number.isFinite(temperature) ||
+            !Number.isFinite(humidity) ||
+            !Number.isFinite(timestamp) ||
+            timestamp <= 0
+        ) {
+            return;
+        }
+
+        const dateKey = getEnvironmentDateKey(timestamp);
+        const hour = new Date(timestamp).getHours();
+
+        // Create a date group only when an actual
+        // activation record exists for that date
+        if (!dailyEnvironmentData[dateKey]) {
+
+            dailyEnvironmentData[dateKey] = {
+                date: dateKey,
+                readings: {}
+            };
+        }
+
+        dailyEnvironmentData[dateKey].readings[record.id] = {
+
+            temperature: temperature,
+            humidity: humidity,
+            timestamp: timestamp,
+            hour: hour
+
+        };
+
+    });
+
+    const dates = Object.keys(dailyEnvironmentData).sort();
+
+    if (dates.length === 0) {
+
+        selectedEnvironmentDate = null;
+
+    } else {
+
+        selectedEnvironmentDate = dates[dates.length - 1];
+
+    }
+
+    console.log(
+        "Analytics generated from activation history:",
+        dailyEnvironmentData
+    );
+
+    displayDailyEnvironmentRecords();
+    updateTemperatureHumidityChart();
+
 }
 
 
@@ -3075,214 +2992,6 @@ function formatEnvironmentHour(hour) {
 
 }
 
-
-// save permanent environment reading
-
-async function saveEnvironmentReading() {
-
-    try {
-
-// check sensor value
-
-        if (
-            currentTemperature === null ||
-            currentHumidity === null
-        ) {
-
-            console.log(
-                "Environment reading skipped - sensor values unavailable."
-            );
-
-            return;
-
-        }
-
-
-        const temperature =
-            Number(currentTemperature);
-
-        const humidity =
-            Number(currentHumidity);
-
-// valid sensor value
-
-        if (
-            !isFinite(temperature) ||
-            !isFinite(humidity)
-        ) {
-
-            console.log(
-                "Environment reading skipped - invalid values."
-            );
-
-            return;
-
-        }
-
-// current date and time
-
-        const now =
-            new Date();
-
-
-        const dateKey =
-            getEnvironmentDateKey(
-                now.getTime()
-            );
-
-
-        const hour =
-            now.getHours();
-
-
-        const readingsRef =
-            ref(
-                database,
-                `dailyEnvironmentRecords/${dateKey}/readings`
-            );
-
-
-        const newReadingRef =
-            push(readingsRef);
-
-// save permanent record
-
-        await set(
-            newReadingRef,
-            {
-
-                date:
-                    dateKey,
-
-                hour:
-                    hour,
-
-                time:
-                    now.toLocaleTimeString(),
-
-                temperature:
-                    temperature,
-
-                humidity:
-                    humidity,
-
-                timestamp:
-                    now.getTime(),
-
-                source:
-                    "permanent_environment_record"
-
-            }
-        );
-
-// readable date
-
-        await set(
-            ref(
-                database,
-                `dailyEnvironmentRecords/${dateKey}/date`
-            ),
-            formatEnvironmentDate(
-                dateKey
-            )
-        );
-
-confirmation
-
-        console.log(
-            "PERMANENT ENVIRONMENT RECORD SAVED:",
-            newReadingRef.key,
-            dateKey,
-            "Hour:",
-            hour,
-            "Temperature:",
-            temperature,
-            "Humidity:",
-            humidity
-        );
-
-
-    }
-
-    catch (error) {
-
-        console.error(
-            "Permanent environment record save error:",
-            error
-        );
-
-    }
-
-}
-
-// load daily environmental record
-
-onValue(
-    ref(
-        database,
-        "dailyEnvironmentRecords"
-    ),
-    (snapshot) => {
-
-        dailyEnvironmentData = {};
-
-
-        if (!snapshot.exists()) {
-
-            console.log(
-                "No daily environmental records found."
-            );
-
-            selectedEnvironmentDate = null;
-
-            displayDailyEnvironmentRecords();
-
-            updateTemperatureHumidityChart();
-
-            return;
-
-        }
-
-
-        dailyEnvironmentData =
-            snapshot.val();
-
-
-        console.log(
-            "Daily environmental records:",
-            dailyEnvironmentData
-        );
-
-
-        const dates =
-            Object.keys(
-                dailyEnvironmentData
-            ).sort();
-
-
-        // Select newest date automatically
-        if (
-            dates.length > 0 &&
-            (
-                !selectedEnvironmentDate ||
-                !dailyEnvironmentData[
-                    selectedEnvironmentDate
-                ]
-            )
-        ) {
-
-            selectedEnvironmentDate =
-                dates[dates.length - 1];
-
-        }
-
-
-        displayDailyEnvironmentRecords();
-
-        updateTemperatureHumidityChart();
-
-    }
-);
 
 
 // display dail environmental record
@@ -3552,13 +3261,15 @@ function updateTemperatureHumidityChart() {
     }
 
 
-    if (
-        !selectedEnvironmentDate
-    ) {
+  if (!selectedEnvironmentDate) {
 
-        return;
-
+    if (temperatureHumidityChart) {
+        temperatureHumidityChart.destroy();
+        temperatureHumidityChart = null;
     }
+
+    return;
+}
 
 
     const dayData =
@@ -3937,31 +3648,7 @@ for (
 
 }
 
-// INITIAL ENVIRONMENT READING
 
-
-setTimeout(
-    () => {
-
-        saveEnvironmentReading();
-
-    },
-    5000
-);
-
-
-
-// SAVE ENVIRONMENT READING EVERY HOUR
-
-
-setInterval(
-    () => {
-
-        saveEnvironmentReading();
-
-    },
-    60 * 60 * 1000
-);
    
 // SHOW DAILY / WEEKLY / MONTHLY
 
