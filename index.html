@@ -292,7 +292,7 @@ if (automaticRestTimerCard) {
 }
 
 if (automaticRestCountdown) {
-    automaticRestCountdown.textContent = "25:00";
+    automaticRestCountdown.textContent = "00:10";
 }
     // Reset cooling states
     coolingCycleRunning = false;
@@ -901,7 +901,7 @@ onValue(
     }
 
      if (restCountdown) {
-      restCountdown.textContent = "25:00";
+      restCountdown.textContent = "00:10";
      }
 
 // Update manual cooling state.
@@ -3696,7 +3696,7 @@ function updateCountdowns() {
         }
 
         if (restDisplay) {
-            restDisplay.textContent = "25:00";
+            restDisplay.textContent = "00:10";
         }
 
         updateManualCoolingButton(false);
@@ -3772,7 +3772,7 @@ if (masterStatus !== "ON") {
 
     // Hide REST timer
     automaticRestTimerCard.style.display = "none";
-    automaticRestCountdown.textContent = "25:00";
+    automaticRestCountdown.textContent = "00:10";
 
     updateManualCoolingButton(false);
 
@@ -3997,7 +3997,7 @@ if (automaticRestUntil > 0) {
         "none";
 
     automaticRestCountdown.textContent =
-        "25:00";
+        "00:10";
 
     console.log(
         "======================================"
@@ -4072,7 +4072,7 @@ else {
         "none";
 
     automaticRestCountdown.textContent =
-        "25:00";
+        "00:10";
 }
 }
 
