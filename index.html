@@ -3239,224 +3239,127 @@ sortedReadings.forEach(record => {
 }
 
 
-   
-// SHOW DAILY / WEEKLY / MONTHLY
 
+// SHOW DAILY / WEEKLY / MONTHLY
 
 window.showRecord = function(filter) {
 
     currentFilter = filter;
 
-    const table =
-        document.getElementById(
-            "activationTable"
-        );
-
-    const title =
-        document.getElementById(
-            "periodTitle"
-        );
-
+    const table = document.getElementById("activationTable");
+    const title = document.getElementById("periodTitle");
 
     if (!table || !title) {
-
-        console.error(
-            "Activation history elements not found."
-        );
-
+        console.error("Activation history elements not found.");
         return;
-
     }
 
-    // TITLE
-
+    // UPDATE TITLE
     if (filter === "daily") {
-
-        title.textContent =
-            "Daily Activation History";
-
+        title.textContent = "Daily Activation History";
+    } else if (filter === "weekly") {
+        title.textContent = "Weekly Activation History";
+    } else if (filter === "monthly") {
+        title.textContent = "Monthly Activation History";
     }
-
-    else if (filter === "weekly") {
-
-        title.textContent =
-            "Weekly Activation History";
-
-    }
-
-    else if (filter === "monthly") {
-
-        title.textContent =
-            "Monthly Activation History";
-
-    }
-
 
     table.innerHTML = "";
-
 
     // Current time
     const now = Date.now();
 
-    // FILTER RECORDS
+    // Time limits
+    const ONE_DAY = 24 * 60 * 60 * 1000;
+    const SEVEN_DAYS = 7 * ONE_DAY;
 
-    const records =
-        activationRecord.filter(item => {
+    // FILTER ACTIVATION RECORDS
+    const records = activationRecord.filter(item => {
 
-
-// Ignore records without timestamp
-            if (!item.timestamp) {
-
-                console.warn(
-                    "Record has no timestamp:",
-                    item
-                );
-
-                return false;
-
-            }
-
-
-// Convert Firebase timestamp
-            const recordTime =
-                Number(item.timestamp);
-
-
-// Age in days
-            const age =
-                (now - recordTime) /
-                (1000 * 60 * 60 * 24);
-
-
-            console.log(
-                "Record:",
-                item.date,
-                "| Age:",
-                age.toFixed(2),
-                "days"
-            );
-
-
-        
-// DAILY
-// 0 to less than 7 days
-           
-
-            if (filter === "daily") {
-
-                return age >= 0 && age < 7;
-
-            }
-
-
-          
-// WEEKLY
-// 7 to less than 30 days
-     
-
-            if (filter === "weekly") {
-
-                return age >= 7 && age < 30;
-
-            }
-
-
-          
-// MONTHLY
-// 30 DAYS AND OLDER
-          
-
-            if (filter === "monthly") {
-
-                return age >= 30;
-
-            }
-
-
+        // Ignore records without a valid timestamp
+        if (!item.timestamp) {
             return false;
+        }
 
-        });
+        const recordTime = Number(item.timestamp);
 
+        if (!Number.isFinite(recordTime) || recordTime > now) {
+            return false;
+        }
 
-    // SORT NEWEST FIRST
-   
+        // Calculate record age
+        const age = now - recordTime;
 
-    records.sort((a, b) => {
+        // DAILY: Less than 24 hours old
+        if (filter === "daily") {
+            return age < ONE_DAY;
+        }
 
-        return (
-            Number(b.timestamp) -
-            Number(a.timestamp)
-        );
+        // WEEKLY: 24 hours up to 8 days old
+        if (filter === "weekly") {
+            return age >= ONE_DAY && age < (ONE_DAY + SEVEN_DAYS);
+        }
 
+        // MONTHLY: 8 days old and older
+        // Records remain here permanently
+        if (filter === "monthly") {
+            return age >= (ONE_DAY + SEVEN_DAYS);
+        }
+
+        return false;
     });
 
+    // SORT NEWEST FIRST
+    records.sort((a, b) => {
+        return Number(b.timestamp) - Number(a.timestamp);
+    });
 
-  
     // NO RECORD
-  
-
     if (records.length === 0) {
-
         table.innerHTML = `
             <tr>
                 <td colspan="4"
-                    style="
-                        padding: 15px;
-                        text-align: center;
-                    ">
+                    style="padding:15px; text-align:center;">
                     No activation record found.
                 </td>
             </tr>
         `;
-
         return;
-
     }
 
-
-
     // DISPLAY RECORDS
-  
+    records.forEach(item => {
 
-   records.forEach(item => {
-
-    // Format the record's time consistently using its timestamp
-    const formattedTime = item.timestamp
-        ? new Date(Number(item.timestamp)).toLocaleTimeString("en-US", {
+        const formattedTime = new Date(
+            Number(item.timestamp)
+        ).toLocaleTimeString("en-US", {
             hour: "2-digit",
             minute: "2-digit",
             second: "2-digit",
             hour12: true
-        })
-        : (item.time || "");
+        });
 
-    table.innerHTML += `
+        table.innerHTML += `
+            <tr>
+                <td style="padding:10px;">
+                    ${item.date || ""}
+                </td>
 
-        <tr>
+                <td style="padding:10px;">
+                    ${formattedTime}
+                </td>
 
-            <td style="padding: 10px;">
-                ${item.date || ""}
-            </td>
-
-            <td style="padding: 10px;">
-                ${formattedTime}
-            </td>
-
-                <td style="padding: 10px;">
+                <td style="padding:10px;">
                     ${item.temperature ?? ""}
                 </td>
 
-                <td style="padding: 10px;">
+                <td style="padding:10px;">
                     ${item.humidity ?? ""}
                 </td>
-
             </tr>
-
         `;
-
     });
-
 };
+
 
 
 // SHOW THRESHOLD FORM
