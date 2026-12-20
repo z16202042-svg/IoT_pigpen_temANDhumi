@@ -3506,6 +3506,14 @@ window.saveThreshold = async function () {
         console.log("Temperature threshold saved:", temperature);
         console.log("Humidity threshold saved:", humidity);
 
+        
+
+        // Close popup
+        const form = document.getElementById("thresholdBox");
+
+        if (form) {
+            form.style.display = "none";
+        }
 
     } catch (error) {
 
