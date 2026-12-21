@@ -785,7 +785,7 @@ if (!button) {
     if (isActive) {
 
         button.textContent =
-            "Stop Manual Cooling";
+            "Stop Cooling";
 
         button.classList.add("active");
 
@@ -3520,7 +3520,6 @@ window.saveThreshold = async function () {
 
 // CHECK CURRENT COOLING STATE
 
-
 async function updateCoolingCycleState() {
 
     try {
@@ -3545,19 +3544,16 @@ async function updateCoolingCycleState() {
             sprinklerStart > 0 ||
             fanStart > 0;
 
+        // Check actual cooling status.
         coolingCycleRunning =
-            fanOn ||
-            pumpOn ||
-            timerRunning;
+            fanOn || pumpOn || timerRunning;
 
-        console.log(
-            "Cooling cycle running:",
-            coolingCycleRunning
-        );
+        // Update button based on actual cooling status.
+        updateManualCoolingButton(coolingCycleRunning);
 
-        if (coolingCycleRunning) {
-            manualCoolingActive = true;
-        }
+        console.log("Fan running:", fanOn);
+        console.log("Pump running:", pumpOn);
+        console.log("Cooling cycle running:", coolingCycleRunning);
 
     } catch (error) {
 
@@ -3567,8 +3563,6 @@ async function updateCoolingCycleState() {
         );
     }
 }
-
-
 // FORMAT COUNTDOWN
 
 
