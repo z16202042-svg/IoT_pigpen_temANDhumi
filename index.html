@@ -707,18 +707,13 @@ if (newState === true) {
      now.toLocaleTimeString()
      }
     )
-    .then(function(response) {
-     console.log(
-     "Email sent successfully!",
-     response.status,
-     response.text
+   .then(function(response) {
+    console.log(
+        "Email sent successfully!",
+        response.status,
+        response.text
     );
-
-    alert(
-     "Sprinkler & Fan activated. Email sent!"
-    );
-
-    })
+})
     .catch(function(error) {
 
      console.error(
