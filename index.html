@@ -472,83 +472,60 @@ if (currentMasterStatus !== "ON") {
 // start website timer 
 
 if (newState === true) {
-// manual cooling started and cancel rest timer
 
-    manualCoolingCycle = true;
+    console.log("MANUAL COOLING ACTIVATED");
 
+    // Clear the automatic rest timer first.
     automaticRestUntil = 0;
-
     coolingMode = "manual";
 
-await set(coolingModeRef, "manual");
-await set(restUntilRef, 0);
-   
-// Hide rest card immediately
-    const restCard =
-        document.getElementById(
-            "automaticRestTimerCard"
-        );
+    // Reset local timer state.
+    sprinklerStart = 0;
+    fanStart = 0;
 
-    const restCountdown =
-        document.getElementById(
-            "automaticRestCountdown"
-        );
+    manualCoolingCycle = true;
+    manualCoolingActive = true;
+    coolingCycleRunning = true;
+
+    // Clear rest and old timer values in Firebase.
+    await Promise.all([
+        set(restUntilRef, 0),
+        set(coolingModeRef, "manual"),
+        set(sprinklerStartRef, 0),
+        set(fanStartRef, 0),
+        set(ref(database, "devices/coolingLocked"), false),
+        set(ref(database, "devices/stopCooling"), false)
+    ]);
+
+    // Hide rest timer.
+    const restCard = document.getElementById(
+        "automaticRestTimerCard"
+    );
 
     if (restCard) {
         restCard.style.display = "none";
     }
 
-    if (restCountdown) {
-        restCountdown.textContent = "00:20";
-    }
+    // Start both timers together.
+    const manualStartTime = Date.now();
 
-    console.log(
-        "Digital manual cooling started."
-    );
+    sprinklerStart = manualStartTime;
+    fanStart = manualStartTime;
 
-    console.log(
-        "Automatic rest timer cancelled."
-    );
+    await Promise.all([
+        set(ref(database, "devices/manualCooling"), true),
+        set(ref(database, "devices/water_pump"), true),
+        set(ref(database, "devices/fan"), true),
+        set(sprinklerStartRef, manualStartTime),
+        set(fanStartRef, manualStartTime)
+    ]);
 
+    updateManualCoolingButton(true);
+    updateCountdowns();
 
-const manualStartTime = Date.now();
-
-sprinklerStart = manualStartTime;
-fanStart = manualStartTime;
-
-sprinklerWaitingForFirebase = false;
-fanWaitingForFirebase = false;
-
-coolingCycleRunning = true;
-
-// SAVE TIMER START TIMES TO FIREBASE
-await Promise.all([
-    set(
-        ref(database, "devices/timers/sprinklerStart"),
-        manualStartTime
-    ),
-
-    set(
-        ref(database, "devices/timers/fanStart"),
-        manualStartTime
-    )
-]);
-
-console.log(
-    "Manual sprinkler timer saved:",
-    new Date(manualStartTime)
-);
-
-console.log(
-    "Manual fan timer saved:",
-    new Date(manualStartTime)
-);
-
-console.log(
-    "Manual cooling timers saved to Firebase."
-);
-
-updateCountdowns();
+    console.log("REST TIMER CLEARED");
+    console.log("MANUAL SPRINKLER: ON");
+    console.log("MANUAL FAN: ON");
 }
 
 // button update
@@ -849,32 +826,7 @@ onValue(
 
      if (manualState) {
 
-// Block manual activation during the rest period.
-     if (
-      masterStatus === "ON" &&
-      automaticRestUntil > Date.now()
-) {
-     console.log(
-     "REST TIMER ACTIVE - Manual cooling blocked."
-    );
 
-     await Promise.all([
-     set(
-     ref(database, "devices/manualCooling"),
-    false
-     ),
-     set(
-     ref(database, "devices/water_pump"),
-     false
-     ),
-    set(
-     ref(database, "devices/fan"),
-     false
-    )
- ]);
-
-    return;
-     }
 
 // Hide the automatic rest timer.
      const restCard = document.getElementById(
@@ -3544,12 +3496,13 @@ async function updateCoolingCycleState() {
             sprinklerStart > 0 ||
             fanStart > 0;
 
-        // Check actual cooling status.
         coolingCycleRunning =
             fanOn || pumpOn || timerRunning;
 
-        // Update button based on actual cooling status.
-        updateManualCoolingButton(coolingCycleRunning);
+        // Update the button only when cooling is active.
+        if (coolingCycleRunning) {
+            updateManualCoolingButton(true);
+        }
 
         console.log("Fan running:", fanOn);
         console.log("Pump running:", pumpOn);
