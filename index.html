@@ -313,44 +313,27 @@ window.manualCooling = async function() {
 
 // if cooling already running stop
 
-    if (coolingCycleRunning) {
+  if (coolingCycleRunning) {
 
-     console.log(
-     "WEBSITE BUTTON: STOP COOLING"
-    );
+    console.log("WEBSITE BUTTON: STOP COOLING");
 
     try {
-     await startCoolingRestTimer(
-     "Cooling stopped manually. Starting 5-minute rest."
-    );
+        await set(
+            ref(database, "devices/stopCooling"),
+            true
+        );
 
-    coolingLocked = true;
+        console.log("Stop command sent to ESP32.");
 
-    await set(
-     ref(database, "devices/coolingLocked"),
-     true
-    );
+        return;
 
-    console.log(
-     "Cooling stopped. Rest timer is running."
-    );
+    } catch (error) {
+        console.error("Failed to stop cooling:", error);
+        alert("Failed to stop cooling.");
 
-    return;
-
-} 
-    catch (error) {
-
-     console.error(
-     "Failed to stop cooling:",
-     error
-    );
-
-    alert(
-     "Failed to stop cooling."
-    );
-
-    return;
-    }}
+        return;
+    }
+}
 
     const manualCoolingRef =
      ref(database, "devices/manualCooling");
@@ -506,22 +489,17 @@ if (newState === true) {
         restCard.style.display = "none";
     }
 
-    // Start both timers together.
-    const manualStartTime = Date.now();
+    // Start both devices.
+// ESP32 will save the official timer timestamps.
+await Promise.all([
+    set(ref(database, "devices/manualCooling"), true),
+    set(ref(database, "devices/water_pump"), true),
+    set(ref(database, "devices/fan"), true)
+]);
 
-    sprinklerStart = manualStartTime;
-    fanStart = manualStartTime;
+updateManualCoolingButton(true);
 
-    await Promise.all([
-        set(ref(database, "devices/manualCooling"), true),
-        set(ref(database, "devices/water_pump"), true),
-        set(ref(database, "devices/fan"), true),
-        set(sprinklerStartRef, manualStartTime),
-        set(fanStartRef, manualStartTime)
-    ]);
-
-    updateManualCoolingButton(true);
-    updateCountdowns();
+console.log("Waiting for ESP32 timer synchronization.");
 
     console.log("REST TIMER CLEARED");
     console.log("MANUAL SPRINKLER: ON");
@@ -3736,127 +3714,14 @@ if (fanStart > 0) {
         fanCountdown.textContent =
             formatCountdown(remaining);
 
-    }
+    
+}  else {
+    fanTimerCard.style.display = "none";
+    fanCountdown.textContent = "15:00";
 
-
-    // FAN TIMER FINISHED
-
-
-    else {
-
-        fanTimerCard.style.display =
-            "none";
-
-        fanCountdown.textContent =
-            "15:00";
-
-
-     
-        // START REST TIMER
-       
-
-       if (
-    masterStatus === "ON" &&
-    automaticRestUntil <= 0 &&
-    (
-        coolingMode === "manual" ||
-        coolingMode === "automatic"
-    )
-) {
-
-            console.log(
-                "FAN TIMER FINISHED."
-            );
-
-            console.log(
-                "STARTING 5-MINUTE REST TIMER."
-            );
-
-
-           
-            // CREATE REST END TIME
-         
-
-            automaticRestUntil =
-                Date.now() + AUTOMATIC_REST_DURATION;
-
-
-            
-            // CHANGE MODE TO REST
-            
-
-            coolingMode = "rest";
-
-
-            
-            // SAVE REST TIMER TO FIREBASE
-           
-
-            set(
-                restUntilRef,
-                automaticRestUntil
-            )
-            .then(() => {
-
-                return set(
-                    coolingModeRef,
-                    "rest"
-                );
-
-            })
-            .then(() => {
-
-                console.log(
-                    "REST TIMER SAVED TO FIREBASE."
-                );
-
-                console.log(
-                    "Rest will finish at:",
-                    new Date(automaticRestUntil)
-                );
-
-
-               
-                // SHOW REST TIMER IMMEDIATELY
-               
-                automaticRestTimerCard.style.display =
-                    "block";
-
-                automaticRestCountdown.textContent =
-                    formatCountdown(
-                        automaticRestUntil - Date.now()
-                    );
-
-
-           
-                // STOP COOLING STATE
-                
-                coolingCycleRunning = false;
-                coolingActive = false;
-                manualCoolingActive = false;
-
-                automaticCoolingCycle = false;
-                manualCoolingCycle = false;
-                fanCycleStarted = false;
-
-
-                updateManualCoolingButton(false);
-
-            })
-            .catch((error) => {
-
-                console.error(
-                    "Failed to save REST timer:",
-                    error
-                );
-
-            });
-
-        }
-
-    }
-
-} else {
+    console.log("Fan countdown finished.");
+}
+}else {
 
     fanTimerCard.style.display =
         "none";
