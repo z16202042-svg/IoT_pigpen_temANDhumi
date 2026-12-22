@@ -847,12 +847,15 @@ onValue(
 
 // Update manual cooling state.
             manualCoolingCycle = true;
-            manualCoolingActive = true;
-            coolingCycleRunning = true;
             automaticRestUntil = 0;
 
-            updateManualCoolingButton(true);
-            updateCountdowns();
+           // Wait for both timer timestamps before showing Stop Cooling.
+coolingCycleRunning =
+    sprinklerStart > 0 &&
+    fanStart > 0;
+
+updateManualCoolingButton(coolingCycleRunning);
+updateCountdowns();
 
             console.log("MANUAL COOLING DETECTED");
             console.log("Manual cooling is running.");
@@ -3464,48 +3467,23 @@ window.saveThreshold = async function () {
     }
 };
 
-
-// COOLING TIMER SYSTEM
-
-
-
-
 // CHECK CURRENT COOLING STATE
-
 async function updateCoolingCycleState() {
 
     try {
 
-        const fanSnapshot = await get(
-            ref(database, "devices/fan")
-        );
-
-        const pumpSnapshot = await get(
-            ref(database, "devices/water_pump")
-        );
-
-        const fanOn =
-            fanSnapshot.exists() &&
-            fanSnapshot.val() === true;
-
-        const pumpOn =
-            pumpSnapshot.exists() &&
-            pumpSnapshot.val() === true;
-
         const timerRunning =
-            sprinklerStart > 0 ||
+            sprinklerStart > 0 &&
             fanStart > 0;
 
-        coolingCycleRunning =
-            fanOn || pumpOn || timerRunning;
+        // Cooling is considered active only when
+        // BOTH timer start values have arrived.
+        coolingCycleRunning = timerRunning;
 
-        // Update the button only when cooling is active.
-        if (coolingCycleRunning) {
-            updateManualCoolingButton(true);
-        }
+        updateManualCoolingButton(timerRunning);
 
-        console.log("Fan running:", fanOn);
-        console.log("Pump running:", pumpOn);
+        console.log("Sprinkler timer started:", sprinklerStart > 0);
+        console.log("Fan timer started:", fanStart > 0);
         console.log("Cooling cycle running:", coolingCycleRunning);
 
     } catch (error) {
@@ -3516,6 +3494,8 @@ async function updateCoolingCycleState() {
         );
     }
 }
+
+
 // FORMAT COUNTDOWN
 
 
@@ -4436,26 +4416,29 @@ onValue(
 
         // TIMER IS ACTIVE
        
+if (firebaseStart > 0) {
 
-        if (firebaseStart > 0) {
+    sprinklerStart = firebaseStart;
 
-            sprinklerStart = firebaseStart;
+    sprinklerTimerLoadedFromFirebase = true;
+    sprinklerWaitingForFirebase = false;
 
-            sprinklerTimerLoadedFromFirebase = true;
-            sprinklerWaitingForFirebase = false;
+    // Check whether BOTH timers are available.
+    coolingCycleRunning =
+        sprinklerStart > 0 &&
+        fanStart > 0;
 
-            coolingCycleRunning = true;
-            manualCoolingActive = true;
+    manualCoolingActive = coolingCycleRunning;
 
-            updateManualCoolingButton(true);
-            updateCountdowns();
+    updateManualCoolingButton(coolingCycleRunning);
+    updateCountdowns();
 
-            console.log(
-                "Sprinkler timer synchronized with Firebase."
-            );
+    console.log(
+        "Sprinkler timer synchronized with Firebase."
+    );
 
-            return;
-        }
+    return;
+}
 
 
         // Do NOT immediately treat this as a finished
@@ -4585,11 +4568,14 @@ onValue(
                 );
             }
 
-            coolingCycleRunning = true;
-            manualCoolingActive = true;
+            coolingCycleRunning =
+    sprinklerStart > 0 &&
+    fanStart > 0;
 
-            updateManualCoolingButton(true);
-            updateCountdowns();
+manualCoolingActive = coolingCycleRunning;
+
+updateManualCoolingButton(coolingCycleRunning);
+updateCountdowns();
 
             console.log(
                 "Fan timer synchronized with Firebase."
